@@ -1,0 +1,37 @@
+name: Cloud Auth Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  auth-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: 60745596728
+          workload_identity_provider: projects/60745596728/locations/global/workloadIdentityPools/github/providers/agoric-3-proposals
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Report identity and reachable resources
+        run: bash .github/scripts/cloud-auth-check.sh
+
+      - name: Upload check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-auth-check
+          path: out
+          if-no-files-found: ignore
+          retention-days: 30
