@@ -1,0 +1,77 @@
+name: Cloud Auth Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  auth-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: OIDC claim summary
+        shell: bash
+        run: |
+          set +e
+          echo "event=${GITHUB_EVENT_NAME} repo=${GITHUB_REPOSITORY} ref=${GITHUB_REF}"
+          if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then echo "oidc_token_url=yes"; else echo "oidc_token_url=no"; fi
+
+      - name: Auth to Google Cloud (dapp-inter provider)
+        id: auth_dapp_inter
+        continue-on-error: true
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: 60745596728
+          workload_identity_provider: projects/60745596728/locations/global/workloadIdentityPools/github/providers/dapp-inter
+
+      - name: Auth to Google Cloud (agoric-3-proposals provider)
+        id: auth_a3p
+        continue-on-error: true
+        if: always()
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: 60745596728
+          workload_identity_provider: projects/60745596728/locations/global/workloadIdentityPools/github/providers/agoric-3-proposals
+
+      - name: Auth to Google Cloud (dapp-econ-gov provider)
+        id: auth_econ
+        continue-on-error: true
+        if: always()
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: 60745596728
+          workload_identity_provider: projects/60745596728/locations/global/workloadIdentityPools/github/providers/dapp-econ-gov
+
+      - name: Auth to Google Cloud (agoric-sdk provider)
+        id: auth_sdk
+        continue-on-error: true
+        if: always()
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: 60745596728
+          workload_identity_provider: projects/60745596728/locations/global/workloadIdentityPools/github/providers/agoric-sdk
+
+      - name: Set up gcloud
+        if: always()
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Report identity and reachable resources
+        if: always()
+        run: bash .github/scripts/cloud-auth-check.sh
+
+      - name: Upload check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-auth-check
+          path: out
+          if-no-files-found: ignore
+          retention-days: 30
